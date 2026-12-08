@@ -53,18 +53,19 @@ def moment_angular(Y):
 """
 Solució amb Runge-Kutta 4
 """
-
+e=0.0167 #excentritat de la Terra
+a=1 #en UA
 #discretització
 num_voltes = 1  #escollim quantes voltes al Sol volem que faci
 
 for h in [0.5, 0.05, 0.01]: #provem per diferents discretitzacions
 
-    #Condicions inicials per a una òrbita circular (r0 = 1, v0 = 1)
-    Rx_0, Vx_0, Ry_0, Vy_0 = 1.0, 0.0, 0.0, 1.0
+    #Condicions inicials per a una òrbita el·líptica, comencem al periheli
+    Rx_0, Vx_0, Ry_0, Vy_0 = 1.0-e, 0.0, 0.0, np.sqrt((1+e)/(1-e))
     tau = 0.0
     Y = np.array([Rx_0, Vx_0, Ry_0, Vy_0], dtype=float)
 
-    periodes = num_voltes * 2 * np.pi #perquè l'orbita és circular el període és T=2pi
+    periodes = num_voltes *2*np.pi* np.sqrt(a**3) #perquè l'orbita és circular el període és T=2pi*arrel(a^3)
     n_p = int(periodes/h)
 
     #creem llistes per guardar els valors de tau i Y en cada pas
@@ -88,8 +89,10 @@ for h in [0.5, 0.05, 0.01]: #provem per diferents discretitzacions
     
     #Representem gràficament l'òrbita
     plt.figure(figsize=(6, 6))
-    plt.plot(Ys[:, 0], Ys[:, 2], color= 'darkcyan', label=f"Òrbita circular Terra, h={h}") #representem nomes les columnes de Rx i Ry
+    plt.plot(Ys[:, 0], Ys[:, 2], color= 'darkcyan', label=f"Òrbita el·líptica Terra, h={h}") #representem nomes les columnes de Rx i Ry
     plt.plot(0, 0, "yo", markersize=10, label="Sol")
+
+    plt.axis('equal') #molt important perquè sinó els eixos s'ajusten i no veiem l'el·lipse
 
     plt.xlabel(r"$R_x$ (UA)")
     plt.ylabel(r"$R_y$ (UA)")

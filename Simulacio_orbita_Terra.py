@@ -5,24 +5,44 @@ import matplotlib.pyplot as plt
 G = 6.67430e-11
 l0 = 1.495978707e11
 Ms = 1.98847e30
-t0 = np.sqrt(l0**3 / (G * Ms))  # s
-ANY = 365.25 * 86400 / t0  # ~ 2*pi
+t0 = np.sqrt(l0**3 / (G * Ms)) # s
+
+# masses normalitzades: 0:Sol, 1:Terra, 2:Lluna, 3:Mart
+astres = ["Sol", "Terra", "Lluna", "Mart"]
+M = np.array([Ms, 5.9722e24, 7.342e22, 6.4171e23])/Ms
+exc = [0, 0.0167, 0.0549, 0.0934] #excentritats en les òrbites respecte el sol, la lluna respecte la Terra
+semieixos = [0.0, 1.0, 3.844e8 / l0, 1.524] #semieix major en UA, el de la lluna es respecte la Terra
 
 """
-Definim les funcions, NOMÉS TERRA-SOL
+Definim les funcions
 """
-
 #definim una funció que calculi R'' amb la llei de gravitacio universal
 def acceleracions(r):
-    norma = np.linalg.norm(r) #fem el mòdul del vector posició
-    return -r / (norma**3)
+    a = np.zeros_like(r) #creem una matriu buida de la mateixa mida que la de les posicions
+    for i in range(len(M)):
+        for j in range(len(M)): #aixi s'executa per totes les combinacions d'astres possibles
+            if i != j: #apliquem la fórmula només quan i i j són diferents
+                norma = np.linalg.norm(r[j] - r[i]) #fem el mòdul de la diferència de vectors posició
+                a[i] += M[j] * (r[j] - r[i]) / norma**3 # sumem a la fila i (que correspon a l'astre de la posicio i) l'acceleracio que li provoca l'astre j
+    return a #quan s'hagi executat per totes les combinacions, tindrem l'acceleració resultant que rep cada astre en cada eix
 
+#al haver-hi més planetes, ara necessitem les 3 direccions x, y, z
 #definim una funció que ens retorni la derivada de Y respecte tau = (dRx/dtau, dVx/dtau...)
 def f(tau, Y):
-    Rx, Vx, Ry, Vy = Y #per aplicar la funció haurem de definir Y com una llista o un array que tingui els valors dels vectors posició i velocitats
-    r = np.array([Rx, Ry], dtype=float)
-    ax, ay = acceleracions(r) #apliquem la llei de gravitacio universal
-    return np.array([Vx, ax, Vy, ay], dtype=float) #ens retorna un array amb els valors de les velocitats i les acceleracions (1res i 2nes derivades de R)
+    #Y té forma (len(astres), 6) amb les columnes [Rx, Vx, Ry, Vy, Rz, Vz] per a cadascun dels astres.
+    r = Y[:, [0, 2, 4]] #agafem només Rx, Ry, Rz
+    a = acceleracions(r) #apliquem la llei de gravitacio universal, ens calcula R'' per cada component
+
+    dY = np.zeros_like(Y, dtype=float) #fem un array per guardar els valors de la derivada de Y
+
+    dY[:, 0] = Y[:, 1] #volem la derivada de Rx que és Vx, per això agafem la columna 1 de la matriu Y
+    dY[:, 1] = a[:, 0] #volem la derivada de Vx, que correspon a la columna 0 de la matriu a
+    dY[:, 2] = Y[:, 3] #el mateix raonament que abans però amb l'eix y
+    dY[:, 3] = a[:, 1]
+    dY[:, 4] = Y[:, 5] #el mateix raonament que abans però amb l'eix z
+    dY[:, 5] = a[:, 2]
+    return dY
+    #ens retorna un array amb els valors de les velocitats i les acceleracions (1res i 2nes derivades de R)
 
 #Definim la funció per aplicar Runge-Kutta 4
 def rk4_pas(tau_n, Y_n, h):
@@ -35,37 +55,57 @@ def rk4_pas(tau_n, Y_n, h):
     tau_nou = tau_n + h
     return tau_nou, Y_nou
 
-#Comprovació de la discretització (per mirar li l'error en l'energia i el moment angular és suficientment petit)
-def energia_especifica(Y):
-    #Energia mecànica específica (per unitat de massa de la Terra) d'un estat Y=[Rx, Vx, Ry, Vy]
-    Rx, Vx, Ry, Vy = Y[:,0], Y[:,1], Y[:,2], Y[:,3]
-    r = np.sqrt(Rx**2 + Ry**2)
-    v2 = Vx**2 + Vy**2
-    K = 0.5 * v2
-    U = -1.0 / r
-    return K + U
+"""
+condicions inicials
+"""
+#Ara són més complicades, perquè hem de tenir en compte que la lluna gira en òrbita el·liptica respecte la Terra
+#l'inclinacio de Mart??
 
-def moment_angular(Y):
-    #Component z del moment angular específic (Lx=0, Ly=0 en el pla XY) per a Y=[Rx, Vx, Ry, Vy].
-    Rx, Vx, Ry, Vy = Y[:,0], Y[:,1], Y[:,2], Y[:,3]
-    return Rx * Vy - Ry * Vx
+def condicions_inicials():
+    Y0 = np.zeros((len(astres), 6), dtype=float) #creem una matriu buida per anar posant els valors
+
+    #SOL, a l'origen i en repòs
+    Y0[0] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+    #TERRA al periheli
+    a_t, e_t = semieixos[1], exc[1]
+    rx_t = a_t*(1-e_t)
+    vy_t = np.sqrt((1+e_t)/(a_t*(1-e_t)))
+    Y0[1] = [rx_t, 0.0, 0.0, vy_t, 0.0, 0.0]
+
+    #LLUNA al voltant de la Terra (posicio i velocitat relatives + les de la Terra)
+    a_l, e_l = semieixos[2], exc[2]
+    rx_l_rel = a_l*(1-e_l)   #només la distància Terra-Lluna
+    vy_l_rel = np.sqrt(M[1]*(1+e_l)/(a_l*(1-e_l)))
+    Y0[2] = [rx_t + rx_l_rel, 0.0, 0.0, vy_t + vy_l_rel, 0.0, 0.0]  # rx_t només aquí
+
+
+    #MART al periheli, INCLINACIO 1.85º COM LA POSO???? en l'eix z també hi hauria inclinacio o comencen tots els planetes des de la mateixa posicio
+    angle_m = 1.85 *(2*np.pi)/360 #rad
+    a_m, e_m = semieixos[3], exc[3]
+    rx_m = a_m*(1-e_m)
+    vy_m = np.sqrt((1.0+e_m)/(a_m*(1-e_m)))
+    Y0[3] = [rx_m, 0.0, 0, vy_m, 0.0, 0.0]
+
+    return Y0
+
 
 """
 Solució amb Runge-Kutta 4
 """
-e=0.0167 #excentritat de la Terra
-a=1 #en UA
+
 #discretització
 num_voltes = 1  #escollim quantes voltes al Sol volem que faci
 
-for h in [0.5, 0.05, 0.01]: #provem per diferents discretitzacions
+
+for h in [0.05, 0.01]: #provem per diferents discretitzacions
 
     #Condicions inicials per a una òrbita el·líptica, comencem al periheli
     Rx_0, Vx_0, Ry_0, Vy_0 = 1.0-e, 0.0, 0.0, np.sqrt((1+e)/(1-e))
     tau = 0.0
-    Y = np.array([Rx_0, Vx_0, Ry_0, Vy_0], dtype=float)
+    Y = condicions_inicials() #realment no seria necessari definir una funcio pero aixi queda mes ordenat
 
-    periodes = num_voltes *2*np.pi* np.sqrt(a**3) #perquè l'orbita és circular el període és T=2pi*arrel(a^3)
+    periodes = num_voltes * 2 * np.pi * np.sqrt(semieixos[1]**3)  #un any terrestre
     n_p = int(periodes/h)
 
     #creem llistes per guardar els valors de tau i Y en cada pas
@@ -78,25 +118,36 @@ for h in [0.5, 0.05, 0.01]: #provem per diferents discretitzacions
         Ys.append(Y)
 
     Ys = np.array(Ys) #el convertim en un array
-    E = energia_especifica(Ys)
-    Lz = moment_angular(Ys)
 
-    #calculem l'error absolut màxim
-    dE_max = np.max(np.abs(E - E[0]))
-    dLz_max = np.max(np.abs(Lz - Lz[0]))
-
-    print(f"Per h={h}: Error en E màxim = {dE_max:.3e} i Error en Lz màxim = {dLz_max:.3e}")
-    
     #Representem gràficament l'òrbita
-    plt.figure(figsize=(6, 6))
-    plt.plot(Ys[:, 0], Ys[:, 2], color= 'darkcyan', label=f"Òrbita el·líptica Terra, h={h}") #representem nomes les columnes de Rx i Ry
-    plt.plot(0, 0, "yo", markersize=10, label="Sol")
+    plt.figure(figsize=(7, 7))
+    colors = ["gold", "darkcyan", "gray", "crimson"]
+    for idx, nom in enumerate(astres):
+      plt.plot(Ys[:, idx, 0], Ys[:, idx, 2], color=colors[idx], label=nom)
+      plt.plot(Ys[0, idx, 0], Ys[0, idx, 2], "o", color=colors[idx], markersize=10)
 
-    plt.axis('equal') #molt important perquè sinó els eixos s'ajusten i no veiem l'el·lipse
-
+    plt.axis("equal")
     plt.xlabel(r"$R_x$ (UA)")
     plt.ylabel(r"$R_y$ (UA)")
 
-    plt.tick_params(top=True, right=True, direction='in')
-    plt.legend(loc='upper right')
+    plt.tick_params(top=True, right=True, direction="in")
+    plt.legend(loc="upper right")
     plt.show()
+
+
+"""
+Gràfica per veure com la Lluna gira entorn la Terra, ja que sinó no es veu
+"""
+dist_tl = Ys[:, 2, :] - Ys[:, 1, :] #calculem el vector posicio Terra-Lluna
+
+plt.plot(dist_tl[:, 0], dist_tl[:, 2], color="gray", label="Lluna")
+plt.plot(0, 0, "o", color="darkcyan", label="Terra")
+
+plt.axis("equal")
+plt.title("Lluna respecte la Terra")
+plt.xlabel(r"$R_x$ (UA)")
+plt.ylabel(r"$R_y$ (UA)")
+
+plt.tick_params(top=True, right=True, direction="in")
+plt.legend(loc="upper right")
+plt.show()

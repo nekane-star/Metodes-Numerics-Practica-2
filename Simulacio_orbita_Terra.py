@@ -2,14 +2,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 # Constants per normalitzar
-G = 6.67430e-11
-l0 = 1.495978707e11
-Ms = 1.98847e30
-t0 = np.sqrt(l0**3 / (G * Ms)) # s
+G = 6.67430e-11  #cte gravitació universal
+l0 = 1.495978707e11  #distancia mitjana terra-sol
+Ms = 1.98847e30  #Massa del sol
+t0 = np.sqrt(l0**3 / (G * Ms)) # escala de temps perque les formules siguin més simples
 
 # masses normalitzades: 0:Sol, 1:Terra, 2:Lluna, 3:Mart
 astres = ["Sol", "Terra", "Lluna", "Mart"]
-M = np.array([Ms, 5.9722e24, 7.342e22, 6.4171e23])/Ms
+M = np.array([Ms, 5.9722e24, 7.342e22, 6.4171e23])/Ms  #relació de masses amb la solar (sol te massa 1, i la resta fraccions)
 exc = [0, 0.0167, 0.0549, 0.0934] #excentritats en les òrbites respecte el sol, la lluna respecte la Terra
 semieixos = [0.0, 1.0, 3.844e8 / l0, 1.524] #semieix major en UA, el de la lluna es respecte la Terra
 
@@ -18,22 +18,23 @@ Definim les funcions
 """
 #definim una funció que calculi R'' amb la llei de gravitacio universal
 def acceleracions(r):
+    #r és una matriu 4x3 conte [Rx,Ry,Rz] de cada astre
     a = np.zeros_like(r) #creem una matriu buida de la mateixa mida que la de les posicions
     for i in range(len(M)):
         for j in range(len(M)): #aixi s'executa per totes les combinacions d'astres possibles
             if i != j: #apliquem la fórmula només quan i i j són diferents
-                norma = np.linalg.norm(r[j] - r[i]) #fem el mòdul de la diferència de vectors posició
+                norma = np.linalg.norm(r[j] - r[i]) #fem el mòdul de la diferència de vectors posició (distancia de l'ecuador entre els dos astres)
                 a[i] += M[j] * (r[j] - r[i]) / norma**3 # sumem a la fila i (que correspon a l'astre de la posicio i) l'acceleracio que li provoca l'astre j
     return a #quan s'hagi executat per totes les combinacions, tindrem l'acceleració resultant que rep cada astre en cada eix
 
 #al haver-hi més planetes, ara necessitem les 3 direccions x, y, z
 #definim una funció que ens retorni la derivada de Y respecte tau = (dRx/dtau, dVx/dtau...)
 def f(tau, Y):
-    #Y té forma (len(astres), 6) amb les columnes [Rx, Vx, Ry, Vy, Rz, Vz] per a cadascun dels astres.
+    #Y te 4 files (una per astre) i 6 columnes [Rx,Vx,Ry,Vy,Rz,Vz]
     r = Y[:, [0, 2, 4]] #agafem només Rx, Ry, Rz
     a = acceleracions(r) #apliquem la llei de gravitacio universal, ens calcula R'' per cada component
 
-    dY = np.zeros_like(Y, dtype=float) #fem un array per guardar els valors de la derivada de Y
+    dY = np.zeros_like(Y, dtype=float) #fem una matriu per guardar els valors de la derivada de Y
 
     dY[:, 0] = Y[:, 1] #volem la derivada de Rx que és Vx, per això agafem la columna 1 de la matriu Y
     dY[:, 1] = a[:, 0] #volem la derivada de Vx, que correspon a la columna 0 de la matriu a
@@ -97,11 +98,11 @@ Solució amb Runge-Kutta 4
 #discretització
 num_voltes = 1  #escollim quantes voltes al Sol volem que faci
 
-
+Sol=[] #En aquesta llista introduirem els Ys per despres poder fer calculs amb aquests
 for h in [0.05, 0.01]: #provem per diferents discretitzacions
 
     #Condicions inicials per a una òrbita el·líptica, comencem al periheli
-    Rx_0, Vx_0, Ry_0, Vy_0 = 1.0-e, 0.0, 0.0, np.sqrt((1+e)/(1-e))
+    #Rx_0, Vx_0, Ry_0, Vy_0 = 1.0-e, 0.0, 0.0, np.sqrt((1+e)/(1-e))
     tau = 0.0
     Y = condicions_inicials() #realment no seria necessari definir una funcio pero aixi queda mes ordenat
 
@@ -117,7 +118,8 @@ for h in [0.05, 0.01]: #provem per diferents discretitzacions
         taus.append(tau)
         Ys.append(Y)
 
-    Ys = np.array(Ys) #el convertim en un array
+    Ys = np.array(Ys) #el convertim en un array (array 3D de forma(nombre-passos,4-astres,6-variables))
+    Sol.append(Ys)
 
     #Representem gràficament l'òrbita
     plt.figure(figsize=(7, 7))

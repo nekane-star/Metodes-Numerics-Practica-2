@@ -36,7 +36,42 @@ for i in range(len(sot.astres)):
     posicions.append(r_t)
 
 posicions=np.array(posicions) #hem transformat la llista en un array 
-print(posicions[0,0,:])
+#Ara ho tenim tot pasat al SR de la Terra i sera més facil simular el moviment dels astres al cel
+
+'2.Introduim inclinació al eix de la Terra'
+#Ara mateix la Terra orbita en el pla z=0 i te un eix Z perpendicular a aquesta orbita, si afegissim una rotació ara seria sobre l'eix perpendicular però la terra gira sobre un eix una mica inclinat aixi que caldra inclinar-lo
+#Girem tot el sistema de referencia perque el nou eix Z sigui l'eix de rotació
+
+inc=23.44 #º és l'angle que volem inclinar el sistema
+
+#Fem una matriu de rotacio
+m=[]
+for k in range(3):
+    k=[]
+    for j in range(3):
+        k.append(0.0)
+    m.append(k) #Això es una matriu 3x3 buida que ara haurem d'omplir
+
+m[0][0]=1
+m[1][1]=np.cos(inc)
+m[1][2]=np.sin(inc)
+m[2][1]=-np.sin(inc)
+m[2][2]=np.cos(inc)
+
+def rot(p): #Aquesta funcio rota un vector
+    r_r=p*m
+    return r_r
+
+posicio_rotada=[]
+for p in posicions: #Aquest bucle rota tots els vectors posició que tenim
+    nova_posi=rot(posicions[p,:,:])
+    posicio_rotada.append(nova_posi)
+
+posicio_rotada=np.array(posicio_rotada) #Ara tenim la llista de posicions amb els eixos inclinats i podem aplicar la rotació de la terra
+
+
+
+
 
 #Aquesta simulació no te en compte la rotació de la Terra respecte al seu eix, aixì que caldra afegir-la
 

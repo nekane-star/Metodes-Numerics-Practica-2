@@ -6,6 +6,7 @@
 #   4- Situarem al nostre observador (segurament latitud i longitud sera el mes facil)
 
 import numpy as np
+import matplotlib.pyplot as plt
 
 #Per la simulació del Sol al cel necessitarem saber el moviment de la Terra respecte al Sol, aixi que importem el fitxer del codi on es simula
 import Simulacio_orbita_Terra as sot
@@ -59,19 +60,21 @@ m[2][1]=-np.sin(inc)
 m[2][2]=np.cos(inc)
 
 def rot(p): #Aquesta funcio rota un vector
-    r_r=p*m
+    r_r=np.dot(p,m)
     return r_r
 
 posicio_rotada=[]
-for p in posicions: #Aquest bucle rota tots els vectors posició que tenim
+for p in range(len(posicions)): #Aquest bucle rota tots els vectors posició que tenim
     nova_posi=rot(posicions[p,:,:])
     posicio_rotada.append(nova_posi)
 
 posicio_rotada=np.array(posicio_rotada) #Ara tenim la llista de posicions amb els eixos inclinats i podem aplicar la rotació de la terra
 
-
-
-
+temps=sot.taus
+posiciox=Y[:,0,2]
+posicioy=Y[:,0,4]
+plt.plot(posiciox,posicioy)
+plt.show()
 
 #Aquesta simulació no te en compte la rotació de la Terra respecte al seu eix, aixì que caldra afegir-la
 

@@ -1,89 +1,77 @@
 'Que farem?'
 # Per canviar del moviment de la terra respecte al sol farem un canvi de SR:
-#   1- Canviarem la sot de centrada al sol a centrada a la terra (rs=-rt)
-#   2- Introduirem l'inclinació del eix (Haurem d'aplicar una matriu de rotació sobre l'eix X)
-#   3- Afegirem la rotació de la terra
-#   4- Situarem al nostre observador (segurament latitud i longitud sera el mes facil)
+# 1- Canviarem la sot de centrada al sol a centrada a la terra (rs=-rt)
+# 2- Introduirem l'inclinació del eix (Haurem d'aplicar una matriu de rotació sobre l'eix X)
+# 3- Afegirem la rotació de la terra
+# 4- Situarem al nostre observador (segurament latitud i longitud sera el mes facil)
 
 import numpy as np
 import matplotlib.pyplot as plt
 
 # Per la simulació del Sol al cel necessitarem saber el moviment de la Terra respecte al Sol, aixi que importem el fitxer del codi on es simula
-import Simulacio_orbita_Terra as sot
-
-'1. Pasem a un SR on la Terra es el centre'
-S = sot.Sol  # Aquesta era la solució final per RK-4 amb h=0.01
-Y = S[1]
-
-rs = Y[:, 0, [0, 2, 4]]
-rt = Y[:, 1, [0, 2, 4]]
-
-# Vector de la Terra al Sol (per restar-lo a cada astre i centrar en la Terra)
-R = rs - rt
-
-def trans(ri, rt_vec):
-    return ri + rt_vec
-
-posicions = []
-for i in range(len(sot.astres)):
-    ri = Y[:, i, [0, 2, 4]]
-    r_t = trans(ri, R)
-    posicions.append(r_t)
-
-posicions = np.array(posicions)  # (n_astres, n_temps, 3)
-
-'2. Introduim inclinació al eix de la Terra'
-inc = 23.44  # º és l'angle que volem inclinar el sistema
-inc_rad = np.deg2rad(inc) # s'ha de passar a radians!
-
-m = []
-for k in range(3):
-    fila = []
-    for j in range(3):
-        fila.append(0.0)
-    m.append(fila)
-
-m[0][0] = 1.0
-m[1][1] = np.cos(inc_rad)
-m[1][2] = np.sin(inc_rad)
-m[2][1] = -np.sin(inc_rad)
-m[2][2] = np.cos(inc_rad)
-m = np.array(m)
-
-def rot(p):
-    return np.dot(p, m)
-
-posicio_rotada = []
-for i in range(posicions.shape[0]):
-    nova_posi = rot(posicions[i, :, :])
-    posicio_rotada.append(nova_posi)
-
-posicio_rotada = np.array(posicio_rotada)  # (n_astres, n_temps, 3)
+import Simulacio_orbita_Terra_2D as sot
 
 
-# Dades
-T = 23.93  # h, Periode de rotació de la Terra sobre el seu eix
-omega = 2 * np.pi / T  # rad/h, és la velocitat angular
-Rt = 6.357e6  # m, és el radi de la Terra
+"""
+1- Pasem a un SR on la Terra és el centre (geocèntric)
+"""
+
+Y = sot.Sol[2] #Aquesta era la solució final per RK-4 amb h=0.001
+
+#Definim les posicions del Sol (corresponent a l'índex 0 dels astres) i de la Terra (index 2), i agafem les posicions 0:Rx, 2:Ry, 4:Rz
+r_sol = Y[:, 0, [0, 2, 4]]
+r_terra = Y[:, 2, [0, 2, 4]]
+
+#El sistema de referència estava al Sol, llavors calculem la diferència entre els vectors per tal de definir el SR des de la Terra 
+posicions_sol = r_sol - r_terra #ens dona un array amb la forma (passos de temps, 3-coordenades Rx Ry Rz)
+
+
+"""
+2- Introduim inclinació a l'eix de la Terra = on es troba el Sol des de l'equador
+"""
+inc = 23.44 #graus, la rotació de la Terra es produeix amb aquest angle d'inclinació
+inc_rad = np.deg2rad(inc) #podriem passar-ho a radiants fent *2*np.pi/360 pero és més comode utilitzar aquesta funció
+
+#Matriu de rotació
+def matriu_rot_x(theta): #gir al voltant de l'eix X (inclinació de la Terra)
+    c, s = np.cos(theta), np.sin(theta)
+    return np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])
+
+#Per calcular la rotació d'un vector un angle inc respecte x, hem de fer matriu_rotació*vector, però posicions_sol té els vectors en files,
+#llavors hem de multiplicar per la matriu transposada que es calcula amb .T
+
+posicio_inclinada = np.dot(posicions_sol, matriu_rot_x(inc_rad).T)
+#np.dot multiplica cada vector (1,3) per la matriu (3,3), corresponent a cada passa de temps, obtenim un array (nombre de passes, 3-coordenades)
+
+
+#Dades del període de rotació de la Terra sobre el seu eix i la velocitat angular de la Terra (omega)
+T = 23.93447 #hores
+omega = 2 * np.pi / T #rad/h
 
 # Necessitarem decidir on es troba la casa, agafem latitud/longitud de catalunya perque som aixi (trobat google)
-latitud = 41.55 
-longitud = 2.11 
+latitud = 41.55 #graus, si és positiva estem al nord
+longitud = 2.11 #graus, si és positiva estem a l'est
 
-'3. Afegim la rotació de la terra'
+
+"""
+3- Afegim la rotació de la terra = com gira la Terra al llarg del temps i per tant com es mou el Sol
+"""
 temps_h = np.array(sot.taus) * sot.t0 / 3600.0  # hores des de l'inici de la simulació (no adimensionalitzades)
-lon_rad = np.deg2rad(longitud) #passem la longitud a radians perq ho farem servir per calculs
+dies = (temps_h / 24).astype(int) # Calculem a quin dia correspon cada passa de temps, ho necessitarem per la gràfica després
 
-#definim una matriu de rotació diferent a la de la Nekane (m'agrada més una funció per poder posar diferents angles)
+lon_rad = np.deg2rad(longitud) #passem la longitud a radians perq ho farem servir per calculs
+lat_rad = np.deg2rad(latitud) #pasem latitud a radians per poder fer calculs
+
+
 #aquesta matriu de rotació hauria de representar la rotació de la terra sobre l'eix z (que teoricament coincideix amb el eix polar de la terra gracies al pas 2)
-def rot_z(theta):
+def matriu_rot_z(theta): #gir al voltant de l'eix Z
     c, s = np.cos(theta), np.sin(theta)
-    return np.array([[c, -s, 0.0],[s,  c, 0.0],[0.0, 0.0, 1.0]])
+    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
 
 
 # Vector Sol vist des de la Terra
-sol_eq = posicio_rotada[0, :, :] 
-sol_ecef = np.zeros_like(sol_eq)
+sol_eq = posicio_inclinada
+sol_ecef = np.zeros_like(sol_eq) #aqui guardem la posicio del sol al llarg del temps tenint en compte la rotació de la terra (s'anomena Earth-Centered)
 
 #k es l'index i t_h el instant de temps en temps_h
 #es dificil d'explicar amb comentaris, pero basicament "theta" es com de rotat esta la nostra casa del sol, per aixo esta multiplicat per omega (v angular terra)
@@ -91,39 +79,87 @@ sol_ecef = np.zeros_like(sol_eq)
 #despres simplement fem multiplicacio de matrius per obtenir la posicio del sol respecte la casa de catalunya (o sigui, lligat a la rotació terrestre)
 for k, t_h in enumerate(temps_h):
     theta = -omega * t_h + lon_rad
-    sol_ecef[k] = np.dot(rot_z(theta), sol_eq[k])
+    sol_ecef[k] = np.dot(matriu_rot_z(theta), sol_eq[k]) #apliquem la rotació de la terra
 
+"""
+4. Coordenades horitzontals locals (Est, Nord, Zenit) = on veiem el Sol des de Catalunya
+"""
 
-
-'4. Coordenades horitzontals locals (Est, Nord, Zenit)'
-lat_rad = np.deg2rad(latitud) #pasem latitud a radians per poder fer calculs
-
-#a continuació. ens definim un sistema de referencia des de la casa de catalunya (base ortonormal btw)
-#est apunta cap a on surt el sol, nord cap al nord geografic i el "zenit" aquest es un vector que apunta directament cap a dalt (cel). Les formules me las ha donat gemini, sembla que estan bé pero cuidado
-u_est = np.array([-np.sin(lon_rad), np.cos(lon_rad), 0.0]) 
+#ens definim un sistema de referencia des de la casa de catalunya (base ortonormal btw)
+#est apunta cap a on surt el sol, nord cap al nord geografic i el "zenit" aquest es un vector que apunta directament cap a dalt (cel).
+u_est = np.array([-np.sin(lon_rad), np.cos(lon_rad), 0.0])
 u_nord = np.array([-np.sin(lat_rad) * np.cos(lon_rad), -np.sin(lat_rad) * np.sin(lon_rad),np.cos(lat_rad)])
 u_zenit = np.array([np.cos(lat_rad) * np.cos(lon_rad),np.cos(lat_rad) * np.sin(lon_rad), np.sin(lat_rad)])
 
-#normalitzem el vector del sol vist des de la terra
+#normalitzem el vector del sol vist des de la casa
 v_norm = np.linalg.norm(sol_ecef, axis=1, keepdims=True)
 sol_dir = sol_ecef / np.where(v_norm == 0, 1.0, v_norm) #np.where fa que, si el vector normalitzat es 0 per alguna rao, retorna 1.0, sino retorna el vector que toca (per evitar divisons entre 0)
 
 #projectem el vector normalitzat en la nova base
-comp_est = np.dot(sol_dir,u_est)
+comp_est = np.dot(sol_dir,u_est) #quan no tenim matrius .dot fa el producte escalar, que ens permet calcular les components en la nova base
 comp_nord = np.dot(sol_dir, u_nord)
 comp_zenit = np.dot(sol_dir, u_zenit)
 
-#aquestes seguents linies son 100% fetes per calude, perq no sabia com graficar aixo amb la nova base
+
+"""
+5- Calculem l'elevació i l'azimut del Sol respecte a la nostra posició
+
+Azimut = 0º nord, 90º est, 180º sud i 270º oest (correspon a com hem de girar el cos)
+Elevació = 0º horitzo, 90º zenit i negativa de nit(correspon a com hem d'aixecar el cap)
+"""
+
+
 #pel que he entes, hem de calcular l'elevació del sol respecte el nostre punt de referencia
 #a la grafica veiem com de vegades tenim elevacio positiva i altres cops negativa. Positiva = veiem el sol; negativa = es de nit
 #sembla que ho hem fet bastant be, perque podem veure com de vegades el dia dura mes i altres vegades la nit dura mes (son les estacions!)
-elevacio_deg = np.rad2deg(np.arcsin(np.clip(comp_zenit, -1.0, 1.0)))
-azimut_deg = (np.rad2deg(np.arctan2(comp_est, comp_nord)) + 360.0) % 360.0
 
-plt.plot(temps_h / 24.0, elevacio_deg)
-plt.axhline(0.0, linestyle="--")
+elevacio = np.rad2deg(np.arcsin(comp_zenit)) #la passem a graus perquè així ho veiem millor
+azimut_rad = np.arctan2(comp_est, comp_nord) #el 2 fa que no es consideri la divisio, sino les dues components per separat, de manera que el codi sap a quin quadrant es troba l'angle
+azimut = np.rad2deg(azimut_rad)
+for i in range(len(azimut)):
+    if azimut[i] <= 0: #no volem angles negatius
+        azimut[i] = azimut[i] + 360
+
+#GRÀFICA DE L'ELEVACIÓ DEL SOL AL LLARG DE L'ANY
+
+#busquem l'elevació màxima de cada dia = posicio sol al migdia
+elevacio_maxima = []
+
+for dia in dies:
+    elevacions_dia = elevacio[dies == dia] #apliquem la condició que s'agafin només les dades d'elevacions corresponent a aquell dia
+    elevacio_maxima.append(np.max(elevacions_dia)) #recollim l'elevació màxima del Sol per cada dia
+
+#Representem l'elevació màxima al llarg de l'any
+plt.plot(dies, elevacio, color = 'gold', alpha =0.3)
+plt.plot(dies, elevacio_maxima, color ='gold', label='Sol al migdia')
+plt.axhline(0, label='Horitzó')
+
 plt.xlabel("Temps (dies)")
-plt.ylabel("Elevació solar (º)")
+plt.ylabel("Elevació del Sol (º)")
+plt.title("Elevació del Sol al llarg de l'any")
+
+plt.legend()
 plt.show()
 
+
+#GRÀFICA DE LA TRAJECTÒRIA QUE FA EL SOL AL CEL Elevació - azimut
+plt.plot(azimut, elevacio, alpha =0.3)
+
+# Dies que volem representar
+dies_importants = [0, 91, 182, 274] #corresponents als equinoccis de primavera i tardor i els solsticis d'estiu i d'hivern
+#hem de tenir en compte que a la simulacio hem començat al periheli
+
+#noms dels dies
+noms = ["Solstici hivern", "Solstici primavera", "Solstici estiu", "Solstici tardor"]
+
+#Representem la trajectòria del Sol de cada dia
+for i in range(len(dies_importants)):
+    dia = dies_importants[i]
+    plt.plot(azimut[dies==dia], elevacio[dies==dia], label=noms[i]) #apliquem la condicio de nomes agafar azimut i elevacio per als dies que coincideixin amb la llista de dies importants
+
+plt.xlabel("Azimut (º)")
+plt.ylabel("Elevació (º)")
+plt.title("Trajectòria del Sol durant els equinoccis i solsticis")
+plt.legend(loc='upper right')
+plt.show()
 

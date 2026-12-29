@@ -9,7 +9,10 @@ t0 = np.sqrt(l0**3 / (G * Ms))
 
 # masses normalitzades: 0:Sol, 1:Venus, 2:Terra, 4:Mart
 astres = ["Sol", "Venus", "Terra", "Mart"]
-M = np.array([Ms, 4.867e24, 5.9722e24, 6.4171e23])/Ms  #relació de masses amb la solar (sol te massa 1, i la resta fraccions)
+mt = 5.9722e24
+ml = 7.348e22
+mu = mt*ml /(mt+ml) #hem de considerar la massa al centre de masses del sistema terra-lluna, considerem la distància al baricentre
+M = np.array([Ms, 4.867e24, mu, 6.4171e23])/Ms  #relació de masses amb la solar (sol te massa 1, i la resta fraccions)
 exc = [0, 0.00677672, 0.01671123, 0.09339410] #excentritats en les òrbites respecte el sol, la de la Terra correspon al baricentre Terra-Lluna
 semieixos = [0.0, 0.72333566, 1.0, 1.52371034] #semieix major en UA
 
@@ -95,7 +98,7 @@ Solució amb Runge-Kutta 4
 
 #discretització
 num_voltes = 1  #escollim quantes voltes la Terra al Sol volem que faci
-llista_h = [0.1, 0.05, 0.01]
+llista_h = [0.1, 0.05, 0.001]
 Sol=[] #En aquesta llista introduirem els Ys per despres poder fer calculs amb aquests
 for h in llista_h: #provem per diferents discretitzacions
 

@@ -88,12 +88,12 @@ def resol_kepler(Mm, e, max_iter=1000):
     E = Mm + e*np.sin(Mm) #fem una primera aproximació de E
     iteracions = 0
     #per tal d'evitar que el bucle s'aturi pel màxim d'iteracions i no perquè ha covergit fem un while en comptes d'un bucle for
-    while abs(dE) > 1e-10 and iteracions < max_iter:
+    while abs(dE) > 1e-6 and iteracions < max_iter:
         dE = (Mm - (E - e*np.sin(E))) / (1 - e*np.cos(E)) #Calculem la correcció
         E += dE #actualitzem el valor de E
         iteracions += 1 #comptem una nova iteració
 
-    if abs(dE) > 1e-10:
+    if abs(dE) > 1e-6:
         print("El mètode no ha convergit")
     return E
 

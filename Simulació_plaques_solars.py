@@ -94,7 +94,7 @@ temps=ssc.temps_h
 
 #escollim un dia
 dia=80
-filtre=(dies == dia) #Aquest filtre aplicat a un array fara que el array sigui True i False. Si ho posem entre claudators nomes es mostraran els true
+filtre=(dies == dia) #Aquest filtre aplicat a un array fara que el array sigui True i False. Si ho posem entre claudators nomes es mostraran els valors de true
 print(type(filtre))
 
 #Fem els temps i p d'aquest dia
@@ -106,3 +106,65 @@ P_d=P[filtre]
 plt.plot(temps_b,P_d)
 plt.scatter(temps_b,P_d)
 plt.show()
+
+'Grafica de acumulació'
+#Per veure el consum total farem una grafica amb la potencia que es va acomulant al llarg de l'any (contant que no es gastes res)
+P_ac=[] #Potencia acumulada fins un cert instant de temps
+P_ac.append(P[0])
+
+for i in range(len(P)):
+    pi=P[i]+P_ac[i]
+    P_ac.append(pi)
+
+#El primer element ens surt repetit aixi que el treiem
+P_ac.remove(P[0])
+plt.plot(temps,P_ac)
+plt.ylabel('P')
+plt.xlabel('hores')
+plt.show()
+
+#Per la grafica ens anira millor dies que hores aixi que haurem d'afegir un filtres sobre P
+#guardem el valor maxim de cada dia en una nova llista
+P_dies=[] #Potencia acumulada fins un cert dia
+
+P_ac=np.array(P_ac) #Pel bucle d'abaix cal que pasem P_ac d'una llista a un array de numpy, sino dona error
+
+for dia in dies:
+    filtr=(dies==dia)
+    p_ll=P_ac[filtr]
+    p=max(p_ll)
+    P_dies.append(p)
+
+
+#Marquem les estacions perque aixi podrem veure en quina estacio augmenta mes exponencialment
+d_imp=ssc.dies_importants
+noms=ssc.noms
+colors=['blue','green','yellow','brown']
+for i in range(len(d_imp)):
+    dia=d_imp[i]
+    plt.axvline(dia,label=noms[i],color=colors[i])
+plt.plot(dies,P_dies)
+plt.ylabel('P')
+plt.xlabel('dies')
+plt.legend()
+plt.show()
+
+#Fare el mateix pero en comptes de la potencia acumulada fins aquell dia, la potencia acumulada cada dia, aa veure si es veuen les diferencies entre estacions
+P_acd=[] #Llista per la potencia acumulada en un dia
+for dia in dies:
+    filtr=(dies==dia)
+    p_ll=P[filtr]
+    p=np.sum(p_ll)
+    P_acd.append(p)
+
+
+for i in range(len(d_imp)):
+    dia=d_imp[i]
+    plt.axvline(dia,label=noms[i],color=colors[i])
+plt.plot(dies,P_acd)
+plt.ylabel('P')
+plt.xlabel('dies')
+plt.legend()
+plt.show()
+
+print('fin')

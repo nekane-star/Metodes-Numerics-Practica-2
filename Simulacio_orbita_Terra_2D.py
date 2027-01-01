@@ -9,6 +9,7 @@ t0 = np.sqrt(l0**3 / (G * Ms))
 
 # masses normalitzades: 0:Sol, 1:Venus, 2:Terra, 4:Mart
 astres = ["Sol", "Venus", "Terra", "Mart"]
+
 mt = 5.9722e24
 ml = 7.348e22
 
@@ -121,6 +122,8 @@ for h in llista_h: #provem per diferents discretitzacions
 
     Ys = np.array(Ys) #el convertim en un array (array 3D de forma (nombre passos, astres, 6-variables))
     Sol.append(Ys)
+    #volem saber a quin temps s'atura
+    print(f"La simulació amb h={h} s'ha aturat a tau={tau:.3f} (temps real: {tau*t0 /86400:.3f} dies).")
 
     #Representem gràficament l'òrbita
     plt.figure(figsize=(7, 7))
@@ -130,11 +133,13 @@ for h in llista_h: #provem per diferents discretitzacions
       plt.plot(Ys[0, idx, 0]*l0, Ys[0, idx, 2]*l0, "o", color=colors[idx], markersize=10)
 
     plt.axis("equal")
-    plt.xlabel(r"$R_x$ (m)")
-    plt.ylabel(r"$R_y$ (m)")
+    plt.xlabel(r"$R_x$ (m)", fontsize=13)
+    plt.ylabel(r"$R_y$ (m)", fontsize=13)
+    plt.xticks(fontsize=12)
+    plt.yticks(fontsize=12)
 
     plt.tick_params(top=True, right=True, direction="in")
-    plt.legend(loc="upper right")
+    plt.legend(loc="upper right", fontsize=12)
     plt.show()
 
 

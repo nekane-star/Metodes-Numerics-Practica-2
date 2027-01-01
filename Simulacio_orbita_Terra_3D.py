@@ -9,12 +9,12 @@ l0 = 1.495978707e11  #distancia mitjana terra-sol (m)
 Ms = 1.98847e30  #Massa del sol (kg)
 t0 = np.sqrt(l0**3 / (G * Ms)) 
 
-# masses normalitzades: 0:Sol, 1:Venus, 2:Terra, 4:Mart
-astres = ["Sol", "Venus", "Terra", "Mart"]
+# masses normalitzades: 0:Sol, 1:Mercuri, 2:Venus, 3:Terra, 4:Mart, 5:Jupiter, 6:Saturn, urà i neptú no que estan molt lluny
+astres = ["Sol", "Mercuri", "Venus", "Terra", "Mart", "Jupiter", "Saturn"]
 mt = 5.9722e24
 ml = 7.348e22
 
-M = np.array([Ms, 4.867e24, mt+ml, 6.4171e23])/Ms  #relació de masses amb la solar (sol te massa 1, i la resta fraccions)
+M = np.array([Ms, 3.3011e23, 4.867e24, mt+ml, 6.4171e23, 1.8982e27, 5.6834e26])/Ms  #relació de masses amb la solar (sol te massa 1, i la resta fraccions)
 
 """
 Definim les funcions
@@ -67,12 +67,15 @@ condicions inicials
 #E ens indica com d'inclinades estan les orbites respecte el pla de el·liptica Terra-Sol, i té en compte que no totes comencen al periheli
 
 #copiem la Taula 1 de la web
-#0:Venus, 1:Terra, 2:Mart, la primera fila son els valors inicials i la segona valors/segle, les 6 columnes són els elements [a, e, I, L, long. periheli, long. node]
-elements = np.zeros((3, 2, 6))
+#0:Mercuri, 1:Venus, 2:Terra, 3:Mart, 4:Jupiter, 5:Saturn, la primera fila son els valors inicials i la segona valors/segle, les 6 columnes són els elements [a, e, I, L, long. periheli, long. node]
+elements = np.zeros((6, 2, 6))
 
-elements[0,:,:] = ([0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255], [0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418])
-elements[1,:,:] = ([1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0], [0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0])
-elements[2,:,:] = ([1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891], [0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343])
+elements[0,:,:] = ([0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593], [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081])
+elements[1,:,:] = ([0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255], [0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418])
+elements[2,:,:] = ([1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0], [0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0])
+elements[3,:,:] = ([1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891], [0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343])
+elements[4,:,:] = ([5.20288700, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909], [-0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106])
+elements[5,:,:] = ([9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448], [-0.00125060, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794])
 
 #definim una funció que calculi els valors dels elements[a,e,...] quan ens trobem a una certa data
 def elements_data(data):
@@ -156,7 +159,7 @@ for h in llista_h: #provem per diferents discretitzacions
     tau = 0.0
     Y = condicions_inicials() #realment no seria necessari definir una funcio pero aixi queda mes ordenat
 
-    periodes = num_voltes * 2 * np.pi * np.sqrt(elements[1,0,0]**3)  #un any terrestre
+    periodes = num_voltes * 2 * np.pi * np.sqrt(elements[2,0,0]**3)  #un any terrestre
     n_p = int(periodes/h)
 
     #creem llistes per guardar els valors de tau i Y en cada pas
@@ -173,7 +176,7 @@ for h in llista_h: #provem per diferents discretitzacions
 
     #Representem gràficament l'òrbita
     plt.figure(figsize=(7, 7))
-    colors = ["gold","turquoise", "peru", "crimson"]
+    colors = ["gold", "deeppink", "turquoise", "peru", "crimson", "seagreen", "purple"]
     for idx, nom in enumerate(astres): #enumerate fa que tinguem les parelles de índex - element de la llista astres
       plt.plot(Ys[:, idx, 0]*l0, Ys[:, idx, 2]*l0, color=colors[idx], label=nom) #multiliquem per l0 per desnormalitzar
       plt.plot(Ys[0, idx, 0]*l0, Ys[0, idx, 2]*l0, "o", color=colors[idx], markersize=10)
@@ -193,7 +196,7 @@ Gràfica 3D de les òrbites dels planetes per h=0.05 perquè no cal més per veu
 """
 
 fig = plt.figure()
-ax = plt.axes(projection='3d') #
+ax = plt.axes(projection='3d') #indiquem que els eixos siguin en 3 dimensions
 
 Y_h2 = Sol[2] #agafem la solució amb h=0.05
 
@@ -228,7 +231,7 @@ def comprovacio(nom, r_rel, a_teo, e_teo):
     #calculem els errors relatius
     err_a = 100 * abs(a_sim - a_teo) / a_teo
     err_e = 100 * abs(e_sim - e_teo) / e_teo
-    print(f"{nom:6s}: a = {a_sim:.6f}, error a = ({err_a:.4f} %), e = {e_sim:.6f}, error e = ({err_e:.4f} %)")
+    print(f"{nom}: a = {a_sim:.6f}, error a = ({err_a:.4f} %), e = {e_sim:.6f}, error e = ({err_e:.4f} %)")
 
 
 #comprovem la simulació per les diferents discretitzacions:
@@ -237,7 +240,6 @@ for i in range(len(Sol)):
     Yh = Sol[i]
     pos = Yh[:, :, [0, 2, 4]] #Agafem, de cada astre, per totes les passes, els indexs 0:Rx, 2:Ry, 4:Rz
 
-    #els astres segueixen l'ordre 0:Sol, 1:Venus, 2:Terra, 3:Mart
-    comprovacio("Venus", pos[:, 1] - pos[:, 0], elements[0, 0, 0], elements[0,0,1])
-    comprovacio("Terra", pos[:,2] - pos[:, 0], elements[1,0,0], elements[1,0,1])
-    comprovacio("Mart", pos[:, 3] - pos[:, 0], elements[2,0,0], elements[2,0,1])
+    #els astres segueixen l'ordre de la llista astres
+    for k in range(1, len(astres)):
+        comprovacio(astres[k], pos[:, k] - pos[:, 0], elements[k-1, 0, 0], elements[k-1, 0, 1])

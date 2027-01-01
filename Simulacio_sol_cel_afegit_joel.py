@@ -24,7 +24,7 @@ r_terra = Y[:, 2, [0, 2, 4]]
 
 #El sistema de referència estava al Sol, llavors calculem la diferència entre els vectors per tal de definir el SR des de la Terra 
 posicions_sol = r_sol - r_terra #ens dona un array amb la forma (passos de temps, 3-coordenades Rx Ry Rz)
-
+#haurem de tenir en compte que la simulació comença al periheli, que correspon al dia 3 de gener més o menys
 
 """
 2- Introduim inclinació a l'eix de la Terra = on es troba el Sol des de l'equador
@@ -37,10 +37,18 @@ def matriu_rot_x(theta): #gir al voltant de l'eix X (inclinació de la Terra)
     c, s = np.cos(theta), np.sin(theta)
     return np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])
 
+#aquesta matriu de rotació hauria de representar la rotació de la terra sobre l'eix z (que teoricament coincideix amb el eix polar de la terra gracies al pas 2)
+def matriu_rot_z(theta): #gir al voltant de l'eix Z
+    c, s = np.cos(theta), np.sin(theta)
+    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+
 #Per calcular la rotació d'un vector un angle inc respecte x, hem de fer matriu_rotació*vector, però posicions_sol té els vectors en files,
 #llavors hem de multiplicar per la matriu transposada que es calcula amb .T
+long_periheli = np.deg2rad(102.93768) #angle entre l'equinocci de primavera i el periheli (taula de JPL)
+posicions_ecl = np.dot(posicions_sol, matriu_rot_z(long_periheli).T) #alineem l'orbita amb l'equinocci de primavera, per tal de que el sol estigui a l'equador a l'equinocci de primavera
+posicio_inc = np.dot(posicions_ecl, matriu_rot_x(inc_rad).T) #inclinem l'eix de la terra
 
-posicio_inclinada = np.dot(posicions_sol, matriu_rot_x(inc_rad).T)
 #np.dot multiplica cada vector (1,3) per la matriu (3,3), corresponent a cada passa de temps, obtenim un array (nombre de passes, 3-coordenades)
 
 
@@ -56,17 +64,20 @@ longitud = 2.11 #graus, si és positiva estem a l'est
 """
 3- Afegim la rotació de la terra = com gira la Terra al llarg del temps i per tant com es mou el Sol
 """
-temps_h = np.array(sot.taus) * sot.t0 / 3600.0  # hores des de l'inici de la simulació (no adimensionalitzades)
+#Donem uns valors de temps per a la simulacio, i caclulem la posicio per a cada instant
+
+t_sim = np.array(sot.taus) * sot.t0 / 3600.0 #hores de la simulació
+temps_h = np.arange(0, t_sim[-1], 1/30) #agafem un punt cada 2 minuts perque les grafiques quedin millor
+
+posicio_inclinada = np.zeros((len(temps_h), 3)) #fem una matriu buida, les files son els temps i les columnes les posicions
+
+for j in range(3):
+    posicio_inclinada[:, j] = np.interp(temps_h, t_sim, posicio_inc[:, j]) #la interpolacio calcula quant valdria cada coordenada als instants nous traçant una recta entre els punts de la sim orbita Terra
+
 dies = (temps_h / 24).astype(int) # Calculem a quin dia correspon cada passa de temps, ho necessitarem per la gràfica després
 
 lon_rad = np.deg2rad(longitud) #passem la longitud a radians perq ho farem servir per calculs
 lat_rad = np.deg2rad(latitud) #pasem latitud a radians per poder fer calculs
-
-
-#aquesta matriu de rotació hauria de representar la rotació de la terra sobre l'eix z (que teoricament coincideix amb el eix polar de la terra gracies al pas 2)
-def matriu_rot_z(theta): #gir al voltant de l'eix Z
-    c, s = np.cos(theta), np.sin(theta)
-    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
 
 
 # Vector Sol vist des de la Terra
@@ -78,8 +89,8 @@ sol_ecef = np.zeros_like(sol_eq) #aqui guardem la posicio del sol al llarg del t
 # el signe menys d'omega es perq, segons google, la rotacio es antihoraria. La suma de lon_rad es per desplaçar l'angle cap a catalunya (sino estariem sempre com al mig de la terra)
 #despres simplement fem multiplicacio de matrius per obtenir la posicio del sol respecte la casa de catalunya (o sigui, lligat a la rotació terrestre)
 for k, t_h in enumerate(temps_h):
-    theta = -omega * t_h + lon_rad
-    sol_ecef[k] = np.dot(matriu_rot_z(theta), sol_eq[k]) #apliquem la rotació de la terra
+    theta = -(np.deg2rad(102) + omega * t_h) #102º: temps a Greenwich el 3 de gener a les 00:00
+    sol_ecef[k] = np.dot(matriu_rot_z(theta), sol_eq[k]) #apliquem el gir que fa la terra
 
 """
 4. Coordenades horitzontals locals (Est, Nord, Zenit) = on veiem el Sol des de Catalunya
@@ -124,42 +135,49 @@ for i in range(len(azimut)):
 
 #busquem l'elevació màxima de cada dia = posicio sol al migdia
 elevacio_maxima = []
+dies_complets = np.arange(dies[-1]) #fa una llista amb els dies 0,1,...sense arribar a l'últim dia
 
-for dia in dies:
+for dia in dies_complets:
     elevacions_dia = elevacio[dies == dia] #apliquem la condició que s'agafin només les dades d'elevacions corresponent a aquell dia
     elevacio_maxima.append(np.max(elevacions_dia)) #recollim l'elevació màxima del Sol per cada dia
 
 #Representem l'elevació màxima al llarg de l'any
 plt.plot(dies, elevacio, color = 'gold', alpha =0.3)
-plt.plot(dies, elevacio_maxima, color ='gold', label='Sol al migdia')
+plt.plot(dies_complets, elevacio_maxima, color ='gold', label='Sol al migdia')
 plt.axhline(0, label='Horitzó')
 
-plt.xlabel("Temps (dies)")
-plt.ylabel("Elevació del Sol (º)")
-plt.title("Elevació del Sol al llarg de l'any")
+plt.xlabel("Temps (dies)", fontsize=13)
+plt.ylabel("Elevació del Sol (º)", fontsize=13)
+plt.xticks(fontsize=12)
+plt.yticks(fontsize=12)
 
-plt.legend()
+plt.tick_params(top=True, right=True, direction="in")
+plt.legend(fontsize=12)
 plt.show()
+
 
 
 #GRÀFICA DE LA TRAJECTÒRIA QUE FA EL SOL AL CEL Elevació - azimut
 plt.plot(azimut, elevacio, alpha =0.3)
 
 # Dies que volem representar
-dies_importants = [0, 91, 182, 274] #corresponents als equinoccis de primavera i tardor i els solsticis d'estiu i d'hivern
-#hem de tenir en compte que a la simulacio hem començat al periheli
+dies_importants = [76, 169, 263, 352] #corresponents als equinoccis de primavera i tardor i els solsticis d'estiu i d'hivern
+#hem de tenir en compte que a la simulacio hem començat al periheli (3 de gener mes o menys), llavors el 76 es el 17 de març (equinocci primavera)...
 
 #noms dels dies
-noms = ["Solstici hivern", "Solstici primavera", "Solstici estiu", "Solstici tardor"]
+noms = ["Equinocci primavera", "Solstici estiu", "Equinocci tardor", "Solstici hivern"]
+
 
 #Representem la trajectòria del Sol de cada dia
 for i in range(len(dies_importants)):
     dia = dies_importants[i]
     plt.plot(azimut[dies==dia], elevacio[dies==dia], label=noms[i]) #apliquem la condicio de nomes agafar azimut i elevacio per als dies que coincideixin amb la llista de dies importants
 
-plt.xlabel("Azimut (º)")
-plt.ylabel("Elevació (º)")
-plt.title("Trajectòria del Sol durant els equinoccis i solsticis")
-plt.legend(loc='upper right')
-plt.show()
+plt.xlabel("Azimut (º)", fontsize=13)
+plt.ylabel("Elevació del Sol (º)", fontsize=13)
+plt.xticks(fontsize=12)
+plt.yticks(fontsize=12)
 
+plt.tick_params(top=True, right=True, direction="in")
+plt.legend(loc='upper right', fontsize=12)
+plt.show()
